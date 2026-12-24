@@ -5,6 +5,8 @@
 #include "util.h"
 #include "utils/driver_settings.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
 
 namespace psvr2_toolkit {
@@ -38,11 +40,69 @@ bool DriverHostProxy::TrackedDeviceAdded(const char *pchDeviceSerialNumber, vr::
 
 void DriverHostProxy::TrackedDevicePoseUpdated(uint32_t unWhichDevice, const vr::DriverPose_t &newPose, uint32_t unPoseStructSize) {
   DeviceType deviceType = GetDeviceType(unWhichDevice);
-  if (deviceType != DeviceType::SenseControllerLeft && deviceType != DeviceType::SenseControllerRight) {
+  if (deviceType == DeviceType::None) {
     return m_pDriverHost->TrackedDevicePoseUpdated(unWhichDevice, newPose, unPoseStructSize);
   }
 
-  return m_pDriverHost->TrackedDevicePoseUpdated(unWhichDevice, GetPose(deviceType, newPose), unPoseStructSize);
+  vr::DriverPose_t pose = newPose;
+  StabilizePose(deviceType, pose);
+
+  if ((deviceType != DeviceType::SenseControllerLeft && deviceType != DeviceType::SenseControllerRight) ||
+      !DriverSettings::Live::controllerPoseOffset.load(std::memory_order_relaxed)) {
+    return m_pDriverHost->TrackedDevicePoseUpdated(unWhichDevice, pose, unPoseStructSize);
+  }
+
+  return m_pDriverHost->TrackedDevicePoseUpdated(unWhichDevice, GetPose(deviceType, pose), unPoseStructSize);
+}
+
+void DriverHostProxy::StabilizePose(DeviceType type, vr::DriverPose_t &pose) {
+  constexpr double kDegToRad = std::numbers::pi / 180.0;
+  constexpr PoseStabilizer::Radii kHeadsetRadii = {0.0015, 0.10 * kDegToRad};
+  constexpr PoseStabilizer::Radii kControllerRadii = {0.0020, 0.25 * kDegToRad};
+  constexpr double kWanderWindowSeconds = 5.0;
+
+  bool isHeadset = type == DeviceType::HMD;
+  const char *name = isHeadset ? "Headset" : type == DeviceType::SenseControllerLeft ? "Left controller" : "Right controller";
+  StabilizerState &state = m_stabilizerStates[isHeadset ? 0 : type == DeviceType::SenseControllerLeft ? 1 : 2];
+
+  bool enabled = (isHeadset ? DriverSettings::Live::stabilizeHeadset : DriverSettings::Live::stabilizeControllers).load(std::memory_order_relaxed);
+  bool logWander = DriverSettings::Live::logTrackingWander.load(std::memory_order_relaxed);
+  double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+
+  std::scoped_lock<std::mutex> lock(state.mutex);
+
+  bool measure = logWander && pose.poseIsValid && pose.result == vr::TrackingResult_Running_OK;
+  if (measure) {
+    if (state.rawWander.Samples() == 0) {
+      state.wanderStart = now;
+    }
+    state.rawWander.Add(pose);
+  }
+
+  if (enabled) {
+    double strength = std::clamp(static_cast<double>(DriverSettings::Live::stabilizerStrength.load(std::memory_order_relaxed)), 0.25, 4.0);
+    PoseStabilizer::Radii radii = isHeadset ? kHeadsetRadii : kControllerRadii;
+    radii.positionMeters *= strength;
+    radii.rotationRadians *= strength;
+    state.stabilizer.Apply(pose, now, radii);
+  } else {
+    state.stabilizer.Reset();
+  }
+
+  if (!measure) {
+    state.rawWander.Reset();
+    state.outputWander.Reset();
+    return;
+  }
+
+  state.outputWander.Add(pose);
+  if (now - state.wanderStart >= kWanderWindowSeconds) {
+    Util::DriverLog("[Wander] {}: driver {:.2f}mm {:.3f}deg, output {:.2f}mm {:.3f}deg ({} samples in {:.1f}s)", name, state.rawWander.PositionMillimeters(),
+                    state.rawWander.RotationDegrees(), state.outputWander.PositionMillimeters(), state.outputWander.RotationDegrees(),
+                    state.rawWander.Samples(), now - state.wanderStart);
+    state.rawWander.Reset();
+    state.outputWander.Reset();
+  }
 }
 
 void DriverHostProxy::VsyncEvent(double vsyncTimeOffsetSeconds) { m_pDriverHost->VsyncEvent(vsyncTimeOffsetSeconds); }

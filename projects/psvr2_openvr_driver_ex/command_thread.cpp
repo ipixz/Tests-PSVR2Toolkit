@@ -3,6 +3,8 @@
 #include "custom_share_manager.h"
 #include "caesar_usb_thread.h"
 #include "trigger_effect_manager.h"
+#include "utils/driver_settings.h"
+#include "util.h"
 
 #include "command_thread.h"
 
@@ -39,7 +41,43 @@ void CommandThread::ThreadLoop() {
     TriggerEffectManager::Instance()->Update();
 
     if (command) {
-      if (caesarManager && caesarManager->imuStatusThread) {
+      if (command->type == DriverCommandType::LiveSettingsSet) {
+        if (vr::VRSettings()) {
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_ENABLE_RELOCALIZER_FILTER,
+                                    command->liveSettings.enableRelocalizerFilter);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_ENABLE_CAMERA_UPLOAD,
+                                    command->liveSettings.enableCameraUpload);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_ENABLE_CUSTOM_LED_MODEL,
+                                    command->liveSettings.enableCustomLedModel);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_ENABLE_CONTROLLER_POSE_OFFSET,
+                                    command->liveSettings.enableControllerPoseOffset);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_ENABLE_GAZE_UPDATES,
+                                    command->liveSettings.enableGazeUpdates);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_ENABLE_CAESAR_USB_LIBUSB,
+                                    command->liveSettings.enableCaesarUsbLibusb);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_STABILIZE_HEADSET, command->liveSettings.stabilizeHeadset);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_STABILIZE_CONTROLLERS, command->liveSettings.stabilizeControllers);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_LOG_TRACKING_WANDER, command->liveSettings.logTrackingWander);
+          vr::VRSettings()->SetFloat(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_STABILIZER_STRENGTH, command->liveSettings.stabilizerStrength);
+          DriverSettings::SyncLiveSettings();
+          Util::DriverLog("Updated live settings via CommandThread.");
+        }
+      } else if (command->type == DriverCommandType::LiveSettingsGet) {
+        if (vr::VRSettings()) {
+          DriverSettings::SyncLiveSettings();
+          command->liveSettings.enableRelocalizerFilter = DriverSettings::Live::relocalizerFilter.load(std::memory_order_relaxed);
+          command->liveSettings.enableCameraUpload = DriverSettings::Live::cameraUpload.load(std::memory_order_relaxed);
+          command->liveSettings.enableCustomLedModel = DriverSettings::Live::customLedModel.load(std::memory_order_relaxed);
+          command->liveSettings.enableControllerPoseOffset = DriverSettings::Live::controllerPoseOffset.load(std::memory_order_relaxed);
+          command->liveSettings.enableGazeUpdates = DriverSettings::Live::gazeUpdates.load(std::memory_order_relaxed);
+          command->liveSettings.stabilizeHeadset = DriverSettings::Live::stabilizeHeadset.load(std::memory_order_relaxed);
+          command->liveSettings.stabilizeControllers = DriverSettings::Live::stabilizeControllers.load(std::memory_order_relaxed);
+          command->liveSettings.logTrackingWander = DriverSettings::Live::logTrackingWander.load(std::memory_order_relaxed);
+          command->liveSettings.stabilizerStrength = DriverSettings::Live::stabilizerStrength.load(std::memory_order_relaxed);
+          command->liveSettings.enableCaesarUsbLibusb =
+              DriverSettings::GetOrInitBool(STEAMVR_SETTINGS_ENABLE_CAESAR_USB_LIBUSB, SETTING_ENABLE_CAESAR_USB_LIBUSB_DEFAULT_VALUE);
+        }
+      } else if (caesarManager && caesarManager->imuStatusThread) {
         switch (command->type) {
         case DriverCommandType::GazeCalibrationSet: {
           caesarManager->imuStatusThread->ControlCommand(true, 0x0D, &command->gazeCalibration.payload, sizeof(GazeCalibrationPacket), 0, 0,

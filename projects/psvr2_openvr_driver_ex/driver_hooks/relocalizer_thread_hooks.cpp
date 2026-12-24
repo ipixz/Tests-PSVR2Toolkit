@@ -1,6 +1,7 @@
 #include "relocalizer_thread_hooks.h"
 
 #include "hmd_driver_loader.h"
+#include "utils/driver_settings.h"
 #include "utils/hook_lib.h"
 #include "util.h"
 
@@ -11,6 +12,10 @@ namespace psvr2_toolkit {
 int (*RelocalizerThread__RunLocalizer)(void *, void *, void *, void *, void *) = nullptr;
 int RelocalizerThread__RunLocalizerHook(void *pTrackerContext, void *pRPPacket, void *pLocalizerResult, void *pRelocPreOutput, void *pOutStatus) {
   int result = RelocalizerThread__RunLocalizer(pTrackerContext, pRPPacket, pLocalizerResult, pRelocPreOutput, pOutStatus);
+
+  if (!DriverSettings::Live::relocalizerFilter.load(std::memory_order_relaxed)) {
+    return result;
+  }
 
   if (result == 0 && pRelocPreOutput != nullptr) {
     uint8_t *pOutputBytes = reinterpret_cast<uint8_t *>(pRelocPreOutput);
