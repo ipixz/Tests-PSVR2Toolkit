@@ -83,12 +83,30 @@ struct TriggerEffectCommand {
 };
 
 struct LiveSettingsPacket {
-  bool enableRelocalizerFilter = false;
-  bool enableCameraUpload = true;
-  bool enableCustomLedModel = true;
-  bool enableControllerPoseOffset = true;
-  bool enableGazeUpdates = true;
-  bool enableCaesarUsbLibusb = true;
+  bool enableRelocalizerFilter;
+  bool enableCameraUpload;
+  bool enableCustomLedModel;
+  bool enableControllerPoseOffset;
+  bool enableGazeUpdates;
+  bool enableCaesarUsbLibusb;
+  bool stabilizeHeadset;
+  bool stabilizeControllers;
+  bool logTrackingWander;
+  float stabilizerStrength;
+};
+
+// Kept outside of the struct, since members of the DriverCommand union must stay trivial.
+constexpr LiveSettingsPacket k_recommendedLiveSettings = {
+  /* enableRelocalizerFilter */ false,
+  /* enableCameraUpload */ true,
+  /* enableCustomLedModel */ true,
+  /* enableControllerPoseOffset */ true,
+  /* enableGazeUpdates */ true,
+  /* enableCaesarUsbLibusb */ true,
+  /* stabilizeHeadset */ true,
+  /* stabilizeControllers */ true,
+  /* logTrackingWander */ false,
+  /* stabilizerStrength */ 1.0f,
 };
 
 enum class DriverCommandType : uint32_t {

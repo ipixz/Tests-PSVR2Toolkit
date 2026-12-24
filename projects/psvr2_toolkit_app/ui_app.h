@@ -20,7 +20,7 @@ private:
 
   ImFont *m_largeFont;
 
-  LiveSettingsPacket m_settings;
+  LiveSettingsPacket m_settings = k_recommendedLiveSettings;
   bool m_synced = false;
   const char *m_status = "Waiting for SteamVR PSVR2 driver...";
 };

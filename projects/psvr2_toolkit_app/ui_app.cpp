@@ -82,12 +82,22 @@ void UIApp::NewFrame() {
 
   ImGui::Spacing();
   ImGui::Separator();
+  ImGui::Text("Tracking Stabilizer (No Restart Needed)");
+  changed |= ImGui::Checkbox("Steady Headset When Still", &m_settings.stabilizeHeadset);
+  changed |= ImGui::Checkbox("Steady Controllers When Still", &m_settings.stabilizeControllers);
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+  ImGui::SliderFloat("Strength", &m_settings.stabilizerStrength, 0.25f, 4.0f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
+  changed |= ImGui::IsItemDeactivatedAfterEdit(); // Apply on release, since every change is saved to disk.
+  changed |= ImGui::Checkbox("Log Tracking Movement (Every 5s, to vrserver.txt)", &m_settings.logTrackingWander);
+
+  ImGui::Spacing();
+  ImGui::Separator();
   ImGui::Text("Startup Settings (Requires SteamVR Restart)");
   changed |= ImGui::Checkbox("Use libusb-1.0 for Headset USB", &m_settings.enableCaesarUsbLibusb);
 
   ImGui::Spacing();
   if (ImGui::Button("Reset to Recommended")) {
-    m_settings = LiveSettingsPacket{};
+    m_settings = k_recommendedLiveSettings;
     changed = true;
   }
 

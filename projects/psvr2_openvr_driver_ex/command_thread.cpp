@@ -55,6 +55,10 @@ void CommandThread::ThreadLoop() {
                                     command->liveSettings.enableGazeUpdates);
           vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_ENABLE_CAESAR_USB_LIBUSB,
                                     command->liveSettings.enableCaesarUsbLibusb);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_STABILIZE_HEADSET, command->liveSettings.stabilizeHeadset);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_STABILIZE_CONTROLLERS, command->liveSettings.stabilizeControllers);
+          vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_LOG_TRACKING_WANDER, command->liveSettings.logTrackingWander);
+          vr::VRSettings()->SetFloat(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, STEAMVR_SETTINGS_STABILIZER_STRENGTH, command->liveSettings.stabilizerStrength);
           DriverSettings::SyncLiveSettings();
           Util::DriverLog("Updated live settings via CommandThread.");
         }
@@ -66,6 +70,10 @@ void CommandThread::ThreadLoop() {
           command->liveSettings.enableCustomLedModel = DriverSettings::Live::customLedModel.load(std::memory_order_relaxed);
           command->liveSettings.enableControllerPoseOffset = DriverSettings::Live::controllerPoseOffset.load(std::memory_order_relaxed);
           command->liveSettings.enableGazeUpdates = DriverSettings::Live::gazeUpdates.load(std::memory_order_relaxed);
+          command->liveSettings.stabilizeHeadset = DriverSettings::Live::stabilizeHeadset.load(std::memory_order_relaxed);
+          command->liveSettings.stabilizeControllers = DriverSettings::Live::stabilizeControllers.load(std::memory_order_relaxed);
+          command->liveSettings.logTrackingWander = DriverSettings::Live::logTrackingWander.load(std::memory_order_relaxed);
+          command->liveSettings.stabilizerStrength = DriverSettings::Live::stabilizerStrength.load(std::memory_order_relaxed);
           command->liveSettings.enableCaesarUsbLibusb =
               DriverSettings::GetOrInitBool(STEAMVR_SETTINGS_ENABLE_CAESAR_USB_LIBUSB, SETTING_ENABLE_CAESAR_USB_LIBUSB_DEFAULT_VALUE);
         }

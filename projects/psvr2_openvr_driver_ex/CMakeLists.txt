@@ -35,6 +35,7 @@ add_library(psvr2_openvr_driver_ex SHARED
   hmd_driver_factory.cpp
   hmd_driver_loader.cpp
   hmd_device_camera.cpp
+  pose_stabilizer.h
   sense_controller.cpp
   trigger_effect_manager.cpp
   usb_thread_gaze.cpp
