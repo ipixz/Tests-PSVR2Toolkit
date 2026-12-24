@@ -106,7 +106,9 @@ vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unO
   ShareManager::GetInstance()->GetIntConfig(SC_ScreenBrightness, &currentBrightness);
   vr::VRSettings()->SetFloat(vr::k_pch_SteamVR_Section, "analogGain", powf(static_cast<float>(currentBrightness) / 31.0f, 2.2f));
 
-  // Set event handler for when brightness ("analogGain") changes.
+  DriverSettings::SyncLiveSettings();
+
+  // Set event handler for when brightness ("analogGain") or playstation_vr2_ex settings change.
   DriverHostProxy::Instance()->AddEventHandler([](vr::VREvent_t *event) {
     if (event->eventType == vr::EVREventType::VREvent_SteamVRSectionSettingChanged) {
       float currentFloatBrightness = powf(vr::VRSettings()->GetFloat(vr::k_pch_SteamVR_Section, "analogGain"), 1 / 2.2f);
@@ -114,6 +116,14 @@ vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unO
         currentBrightness = static_cast<int64_t>(ceilf(currentFloatBrightness * 31.0f));
         ShareManager::GetInstance()->SetIntConfig(SC_ScreenBrightness, &currentBrightness);
       }
+    } else if (event->eventType == vr::EVREventType::VREvent_OtherSectionSettingChanged) {
+      DriverSettings::SyncLiveSettings();
+      Util::DriverLog("Synced live playstation_vr2_ex settings (relocalizerFilter={}, cameraUpload={}, customLedModel={}, controllerPoseOffset={}, gazeUpdates={})",
+                      DriverSettings::Live::relocalizerFilter.load(std::memory_order_relaxed),
+                      DriverSettings::Live::cameraUpload.load(std::memory_order_relaxed),
+                      DriverSettings::Live::customLedModel.load(std::memory_order_relaxed),
+                      DriverSettings::Live::controllerPoseOffset.load(std::memory_order_relaxed),
+                      DriverSettings::Live::gazeUpdates.load(std::memory_order_relaxed));
     }
   });
 
@@ -268,7 +278,7 @@ vr::DistortionCoordinates_t *sie__psvr2__HmdDevice__ComputeDistortionHook(void *
 #endif
 
 void HmdDeviceHooks::UpdateGaze(void *pData, size_t dwSize) {
-  if (eyeTrackingComponent == vr::k_ulInvalidInputComponentHandle) {
+  if (eyeTrackingComponent == vr::k_ulInvalidInputComponentHandle || !DriverSettings::Live::gazeUpdates.load(std::memory_order_relaxed)) {
     return;
   }
 

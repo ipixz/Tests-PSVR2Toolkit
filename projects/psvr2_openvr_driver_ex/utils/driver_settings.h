@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <openvr_driver.h>
 
 #define STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX "playstation_vr2_ex"
@@ -12,6 +13,14 @@
 #define STEAMVR_SETTINGS_DISABLE_HIDDEN_AREA_MESH "disableHiddenAreaMesh"
 #define STEAMVR_SETTINGS_USE_LONGER_INITIAL_LED_PERIODS "useLongerInitialLEDPeriods"
 
+// Live-toggleable & diagnostic settings (updated on change via VREvent_OtherSectionSettingChanged)
+#define STEAMVR_SETTINGS_ENABLE_RELOCALIZER_FILTER "enableRelocalizerFilter"
+#define STEAMVR_SETTINGS_ENABLE_CAMERA_UPLOAD "enableCameraUpload"
+#define STEAMVR_SETTINGS_ENABLE_CUSTOM_LED_MODEL "enableCustomLedModel"
+#define STEAMVR_SETTINGS_ENABLE_CONTROLLER_POSE_OFFSET "enableControllerPoseOffset"
+#define STEAMVR_SETTINGS_ENABLE_GAZE_UPDATES "enableGazeUpdates"
+#define STEAMVR_SETTINGS_ENABLE_CAESAR_USB_LIBUSB "enableCaesarUsbLibusb"
+
 #define SETTING_DISABLE_CHAPERONE_DEFAULT_VALUE false
 #define SETTING_DISABLE_SENSE_DEFAULT_VALUE false
 #define SETTING_DISABLE_GAZE_DEFAULT_VALUE false
@@ -20,10 +29,25 @@
 #define SETTING_DISABLE_HIDDEN_AREA_MESH_DEFAULT_VALUE false
 #define SETTING_USE_LONGER_INITIAL_LED_PERIODS_DEFAULT_VALUE false
 
+#define SETTING_ENABLE_RELOCALIZER_FILTER_DEFAULT_VALUE false
+#define SETTING_ENABLE_CAMERA_UPLOAD_DEFAULT_VALUE true
+#define SETTING_ENABLE_CUSTOM_LED_MODEL_DEFAULT_VALUE true
+#define SETTING_ENABLE_CONTROLLER_POSE_OFFSET_DEFAULT_VALUE true
+#define SETTING_ENABLE_GAZE_UPDATES_DEFAULT_VALUE true
+#define SETTING_ENABLE_CAESAR_USB_LIBUSB_DEFAULT_VALUE true
+
 namespace psvr2_toolkit {
 
 class DriverSettings {
 public:
+  struct Live {
+    inline static std::atomic<bool> relocalizerFilter{SETTING_ENABLE_RELOCALIZER_FILTER_DEFAULT_VALUE};
+    inline static std::atomic<bool> cameraUpload{SETTING_ENABLE_CAMERA_UPLOAD_DEFAULT_VALUE};
+    inline static std::atomic<bool> customLedModel{SETTING_ENABLE_CUSTOM_LED_MODEL_DEFAULT_VALUE};
+    inline static std::atomic<bool> controllerPoseOffset{SETTING_ENABLE_CONTROLLER_POSE_OFFSET_DEFAULT_VALUE};
+    inline static std::atomic<bool> gazeUpdates{SETTING_ENABLE_GAZE_UPDATES_DEFAULT_VALUE};
+  };
+
   static bool GetBool(const char *pchSettingsKey, bool defaultValue) {
     vr::EVRSettingsError error;
     bool value = vr::VRSettings()->GetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, pchSettingsKey, &error);
@@ -31,6 +55,30 @@ public:
       value = defaultValue;
     }
     return value;
+  }
+
+  static bool GetOrInitBool(const char *pchSettingsKey, bool defaultValue) {
+    vr::EVRSettingsError error;
+    bool value = vr::VRSettings()->GetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, pchSettingsKey, &error);
+    if (error == vr::EVRSettingsError::VRSettingsError_UnsetSettingHasNoDefault) {
+      vr::VRSettings()->SetBool(STEAMVR_SETTINGS_SECTION_PLAYSTATION_VR2_EX, pchSettingsKey, defaultValue);
+      return defaultValue;
+    }
+    if (error != vr::EVRSettingsError::VRSettingsError_None) {
+      return defaultValue;
+    }
+    return value;
+  }
+
+  static void SyncLiveSettings() {
+    Live::relocalizerFilter.store(GetOrInitBool(STEAMVR_SETTINGS_ENABLE_RELOCALIZER_FILTER, SETTING_ENABLE_RELOCALIZER_FILTER_DEFAULT_VALUE),
+                                  std::memory_order_relaxed);
+    Live::cameraUpload.store(GetOrInitBool(STEAMVR_SETTINGS_ENABLE_CAMERA_UPLOAD, SETTING_ENABLE_CAMERA_UPLOAD_DEFAULT_VALUE), std::memory_order_relaxed);
+    Live::customLedModel.store(GetOrInitBool(STEAMVR_SETTINGS_ENABLE_CUSTOM_LED_MODEL, SETTING_ENABLE_CUSTOM_LED_MODEL_DEFAULT_VALUE),
+                               std::memory_order_relaxed);
+    Live::controllerPoseOffset.store(
+        GetOrInitBool(STEAMVR_SETTINGS_ENABLE_CONTROLLER_POSE_OFFSET, SETTING_ENABLE_CONTROLLER_POSE_OFFSET_DEFAULT_VALUE), std::memory_order_relaxed);
+    Live::gazeUpdates.store(GetOrInitBool(STEAMVR_SETTINGS_ENABLE_GAZE_UPDATES, SETTING_ENABLE_GAZE_UPDATES_DEFAULT_VALUE), std::memory_order_relaxed);
   }
 
   static int GetInt32(const char *pchSettingsKey, int defaultValue) {

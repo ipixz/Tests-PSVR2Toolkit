@@ -4,6 +4,7 @@
 #include "hmd2_gaze.h"
 #include "hmd_device_camera.h"
 #include "hmd_driver_loader.h"
+#include "utils/driver_settings.h"
 #include "utils/hook_lib.h"
 #include "util.h"
 
@@ -152,7 +153,7 @@ int CaesarUsbThreadImage__pollHook(void *thisptr) {
     if (a1->image_data.magic[0] == 'V' && a1->image_data.magic[1] == 'I') {
       if (a1->image_data.image_type == 6) {
         CustomShareManager::getSingleton()->setGazeImage((unsigned char *)&a1->image_data);
-      } else if (a1->image_data.image_type == 11) {
+      } else if (a1->image_data.image_type == 11 && DriverSettings::Live::cameraUpload.load(std::memory_order_relaxed)) {
         static HmdDeviceCamera *pHmdDeviceCamera = HmdDeviceCamera::Instance();
 
         int64_t hmdToHostOffset;

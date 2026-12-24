@@ -1,5 +1,7 @@
 #include "ui_app.h"
 
+#include "custom_share_manager.h"
+
 namespace psvr2_toolkit {
 
 UIApp::UIApp(float scale) :
@@ -20,47 +22,81 @@ UIApp::UIApp(float scale) :
   m_largeFont = m_io->Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf", 32.0f);
 }
 
-void CenterText(const char *text) {
-  float textWidth = ImGui::CalcTextSize(text).x;
-  ImGui::SetCursorPosX((ImGui::GetWindowWidth() - textWidth) * 0.5f);
-  ImGui::Text("%s", text);
+void UIApp::FetchSettings() {
+  DriverCommand command{};
+  command.type = DriverCommandType::LiveSettingsGet;
+  if (CustomShareManager::getSingleton()->submitCommand(command)) {
+    m_settings = command.liveSettings;
+    m_synced = true;
+    m_status = "Synced with running driver.";
+  } else {
+    m_status = "Failed to read settings from driver.";
+  }
 }
 
-bool CenterButton(const char* label, ImVec2 size = ImVec2(0, 0)) {
-  if (size.x == 0) {
-    size.x = ImGui::CalcTextSize(label).x +
-             ImGui::GetStyle().FramePadding.x * 2.0f;
+void UIApp::SendSettings() {
+  DriverCommand command{};
+  command.type = DriverCommandType::LiveSettingsSet;
+  command.liveSettings = m_settings;
+  if (CustomShareManager::getSingleton()->submitCommand(command)) {
+    m_status = "Applied & saved to steamvr.vrsettings.";
+  } else {
+    m_status = "Failed to send command to driver.";
   }
-  if (size.y == 0) {
-    size.y = ImGui::GetFrameHeight();
-  }
-  ImGui::SetCursorPosX((ImGui::GetWindowWidth() - size.x) * 0.5f);
-  return ImGui::Button(label, size);
 }
 
 void UIApp::NewFrame() {
+  bool driverActive = CustomShareManager::getSingleton()->getDriverActive();
+  if (driverActive && !m_synced) {
+    FetchSettings();
+  } else if (!driverActive && m_synced) {
+    m_synced = false;
+    m_status = "Driver disconnected. Waiting for SteamVR...";
+  }
+
   ImGui::SetNextWindowPos(m_viewport->Pos);
   ImGui::SetNextWindowSize(m_viewport->Size);
-  ImGui::Begin("PlayStation VR2 Toolkit", 0, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDecoration);
-  {
-    if (ImGui::BeginMenuBar()) {
-      ImGui::Text("1.0.0-beta.1");
-      ImGui::EndMenuBar();
-    }
+  ImGui::Begin("PlayStation VR2 Toolkit", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration);
+
+  ImGui::PushFont(m_largeFont);
+  ImGui::Text("Live Settings");
+  ImGui::PopFont();
+  ImGui::TextColored(driverActive ? ImVec4(0.35f, 0.90f, 0.45f, 1.0f) : ImVec4(0.95f, 0.65f, 0.25f, 1.0f),
+                     driverActive ? "Driver Status: Connected" : "Driver Status: Offline");
+  ImGui::SameLine();
+  if (ImGui::SmallButton("Refresh") && driverActive) {
+    FetchSettings();
   }
-  ImVec2 content_region = ImGui::GetContentRegionAvail();
-  ImGui::BeginChild("MainWindow", ImVec2(content_region.x + 8.f, content_region.y), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-  {
-    ImGui::PushFont(m_largeFont);
-    CenterText("Welcome to PlayStation VR2 Toolkit!");
-    ImGui::PopFont();
-    CenterText("Before we can start, we have to setup a few things.");
-    ImGui::PushFont(m_largeFont);
-    CenterButton("Next");
-    ImGui::PopFont();
+  ImGui::TextDisabled("%s", m_status);
+  ImGui::Separator();
+
+  bool changed = false;
+  ImGui::BeginDisabled(!m_synced);
+
+  ImGui::Text("Live Toggles (No Restart Needed)");
+  changed |= ImGui::Checkbox("Disable Camera 2 & 3 Relocalizer (Experimental Filter)", &m_settings.enableRelocalizerFilter);
+  changed |= ImGui::Checkbox("Passthrough Camera Upload (UploadBC4)", &m_settings.enableCameraUpload);
+  changed |= ImGui::Checkbox("Custom Controller LED Model (Reconnect/Init)", &m_settings.enableCustomLedModel);
+  changed |= ImGui::Checkbox("Controller Pose Offset", &m_settings.enableControllerPoseOffset);
+  changed |= ImGui::Checkbox("Eye / Gaze Tracking Updates", &m_settings.enableGazeUpdates);
+
+  ImGui::Spacing();
+  ImGui::Separator();
+  ImGui::Text("Startup Settings (Requires SteamVR Restart)");
+  changed |= ImGui::Checkbox("Use libusb-1.0 for Headset USB", &m_settings.enableCaesarUsbLibusb);
+
+  ImGui::Spacing();
+  if (ImGui::Button("Reset to Recommended")) {
+    m_settings = LiveSettingsPacket{};
+    changed = true;
   }
-  ImGui::EndChild();
+
+  ImGui::EndDisabled();
   ImGui::End();
+
+  if (changed) {
+    SendSettings();
+  }
 }
 
 }

@@ -38,7 +38,8 @@ bool DriverHostProxy::TrackedDeviceAdded(const char *pchDeviceSerialNumber, vr::
 
 void DriverHostProxy::TrackedDevicePoseUpdated(uint32_t unWhichDevice, const vr::DriverPose_t &newPose, uint32_t unPoseStructSize) {
   DeviceType deviceType = GetDeviceType(unWhichDevice);
-  if (deviceType != DeviceType::SenseControllerLeft && deviceType != DeviceType::SenseControllerRight) {
+  if ((deviceType != DeviceType::SenseControllerLeft && deviceType != DeviceType::SenseControllerRight) ||
+      !DriverSettings::Live::controllerPoseOffset.load(std::memory_order_relaxed)) {
     return m_pDriverHost->TrackedDevicePoseUpdated(unWhichDevice, newPose, unPoseStructSize);
   }
 

@@ -125,7 +125,11 @@ void DeviceProviderProxy::InitPatches() {
 
   AstonManagerHooks::InstallHooks();
   CaesarManagerHooks::InstallHooks();
-  CaesarUsbThread::InstallHooks();
+  if (DriverSettings::GetOrInitBool(STEAMVR_SETTINGS_ENABLE_CAESAR_USB_LIBUSB, SETTING_ENABLE_CAESAR_USB_LIBUSB_DEFAULT_VALUE)) {
+    CaesarUsbThread::InstallHooks();
+  } else {
+    Util::DriverLog("CaesarUsbThread libusb hooks disabled via settings; using native USB driver.");
+  }
   ConfigManagerHooks::InstallHooks();
   HmdDeviceHooks::InstallHooks();
   IrTrackerHooks::InstallHooks();

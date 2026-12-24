@@ -82,12 +82,23 @@ struct TriggerEffectCommand {
   TriggerEffectCommandPayload payload;
 };
 
+struct LiveSettingsPacket {
+  bool enableRelocalizerFilter = false;
+  bool enableCameraUpload = true;
+  bool enableCustomLedModel = true;
+  bool enableControllerPoseOffset = true;
+  bool enableGazeUpdates = true;
+  bool enableCaesarUsbLibusb = true;
+};
+
 enum class DriverCommandType : uint32_t {
   GazeCalibrationSet = 0,
   GazeCalibrationGet = 1,
   HeadsetRumbleSet = 2,
   UsbConnectionStateSet = 3,
-  TriggerEffectSet = 4
+  TriggerEffectSet = 4,
+  LiveSettingsSet = 5,
+  LiveSettingsGet = 6
 };
 
 struct DriverCommand {
@@ -98,6 +109,7 @@ struct DriverCommand {
     HeadsetRumbleCommand headsetRumble;
     UsbConnectionCommand usbConnection;
     TriggerEffectCommand triggerEffect;
+    LiveSettingsPacket liveSettings;
   };
 };
 #pragma pack(pop)
