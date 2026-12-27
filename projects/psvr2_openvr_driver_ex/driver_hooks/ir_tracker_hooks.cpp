@@ -1,6 +1,7 @@
 #include "ir_tracker_hooks.h"
 
 #include "hmd_driver_loader.h"
+#include "utils/driver_settings.h"
 #include "utils/hook_lib.h"
 #include "util.h"
 
@@ -81,6 +82,11 @@ static void IrTracker__AssociateLEDsHook(void *pContext, void *pOpticalData) {
 
 static void (*IrTracker__GetModelOrDefault)(int32_t controllerIdx, IrTrackerModelDesc *pModelDesc) = nullptr;
 static void IrTracker__GetModelOrDefaultHook(int32_t controllerIdx, IrTrackerModelDesc *pModelDesc) {
+  if (!DriverSettings::Live::customLedModel.load(std::memory_order_relaxed)) {
+    IrTracker__GetModelOrDefault(controllerIdx, pModelDesc);
+    return;
+  }
+
   const uint8_t *origPayload = reinterpret_cast<const uint8_t *>(pModelDesc->pPayload);
   uintptr_t baseAddress = HmdDriverLoader::Instance()->GetBaseAddress();
   uintptr_t rva = reinterpret_cast<uintptr_t>(origPayload) - baseAddress;

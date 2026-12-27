@@ -1,10 +1,12 @@
 #pragma once
 
 #include "hmd_types.h"
+#include "pose_stabilizer.h"
 
 #include <openvr_driver.h>
 
 #include <list>
+#include <mutex>
 
 namespace psvr2_toolkit {
 
@@ -79,6 +81,17 @@ private:
 
   vr::IVRServerDriverHost *m_pDriverHost;
   std::list<void (*)(vr::VREvent_t *)> m_pfnEventHandlers;
+
+  struct StabilizerState {
+    std::mutex mutex;
+    PoseStabilizer stabilizer;
+    PoseWander rawWander;
+    PoseWander outputWander;
+    double wanderStart = 0.0;
+  };
+  StabilizerState m_stabilizerStates[3]; // Headset, left controller, right controller.
+
+  void StabilizePose(DeviceType type, vr::DriverPose_t &pose);
 
   // Used internally for controller pose correction.
   vr::DriverPose_t GetPose(DeviceType type, const vr::DriverPose_t &originalPose);

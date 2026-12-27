@@ -5,6 +5,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "ui_app.h"
+#include "custom_share_manager.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlgpu3.h"
@@ -19,6 +20,8 @@ struct AppState {
 };
 
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
+  CustomShareManager::createSingleton();
+
   AppState *app_state = new AppState;
   *appstate = app_state;
 
@@ -29,7 +32,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
 
   float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
   SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-  app_state->window = SDL_CreateWindow("PlayStation VR2 Toolkit", (int)(1280 * main_scale), (int)(720 * main_scale), window_flags);
+  app_state->window = SDL_CreateWindow("PSVR2 Toolkit - Live Settings", (int)(620 * main_scale), (int)(560 * main_scale), window_flags);
   if (app_state->window == nullptr) {
     printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
     return SDL_APP_FAILURE;
